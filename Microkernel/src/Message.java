@@ -1,3 +1,5 @@
+import java.util.Arrays;
+
 public class Message {
 /**
  * example message:
@@ -6,12 +8,12 @@ public class Message {
  */
 
     private int senderPid, targetPid, what;
-    private Object data1, data2;
     private Object[] data;
 
     public Message(int targetPid, int what) {
         this.targetPid = targetPid;
         this.what = what;
+        this.data = new Object[0];
     }
 
     public Message(int targetPid, int what, Object data1) {
@@ -26,8 +28,33 @@ public class Message {
         this.data = new Object[]{data1, data2};
     }
 
-    public String toString() {
-        return "";
+    protected void setSenderPid(int senderPid) {
+        this.senderPid = senderPid;
     }
 
+    protected int getSenderPid() {
+        return senderPid;
+    }
+
+    protected int getTargetPid() {
+        return targetPid;
+    }
+
+    protected int getWhat() {
+        return what;
+    }
+
+    protected Object[] getData() {
+        return data;
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Sender Pid: ").append(senderPid);
+        sb.append(" Target Pid: ").append(targetPid);
+        sb.append(" What: ").append(what);
+        sb.append(" Data: ").append(Arrays.toString(data));
+        return sb.toString();
+    }
 }
