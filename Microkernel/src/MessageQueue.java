@@ -1,0 +1,35 @@
+import java.util.Optional;
+
+public class MessageQueue {
+    private Message[] messages;
+    private int head;   // next slot to write to
+    private int tail;   // next slot to read from
+    private int count;  // how many messages currently stored
+
+    public MessageQueue() {
+        messages = new Message[12];
+        head = 0;
+        tail = 0;
+        count = 0;
+    }
+
+    protected boolean writeMessage(Message m) {
+        if (count == messages.length) {
+            return false;
+        }
+        messages[head] = m;
+        head = (head + 1) % messages.length; // reset/wrap head to 0
+        count++;
+        return true;
+    }
+
+    protected Optional<Message> getMessage() {
+        if (count == 0) {
+            return Optional.empty();
+        }
+        Message m = messages[tail];
+        tail = (tail + 1) % messages.length; // reset/wrap tail to 0
+        count--;
+        return Optional.of(m);
+    }
+}
