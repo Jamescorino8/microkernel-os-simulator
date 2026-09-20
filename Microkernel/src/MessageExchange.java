@@ -1,4 +1,5 @@
 import java.util.LinkedList;
+import java.util.Objects;
 import java.util.Optional;
 
 public class MessageExchange extends Process {
@@ -69,6 +70,15 @@ public class MessageExchange extends Process {
     private PCB findPcbByPid(int pid) {
         for (PCB pcb : pcbs) {
             if (pcb != null && pcb.getPid() == pid) {
+                return pcb;
+            }
+        }
+        return null;
+    }
+
+    protected PCB findPcbByName(String name) {
+        for (PCB pcb : pcbs) {
+            if (pcb != null && Objects.equals(pcb.getProcess().getName(), name)) {
                 return pcb;
             }
         }
