@@ -3,9 +3,9 @@ import java.util.concurrent.Semaphore;
 
 public abstract class Process implements Runnable {
     private String name;
-    private MessageQueue inbox,  outbox;
-    private Semaphore inboxEmpty,  outboxFull;
     private Thread thread;
+    protected MessageQueue inbox,  outbox;
+    protected Semaphore inboxEmpty,  outboxFull;
 
     public Process(String name) {
         this.name = name;

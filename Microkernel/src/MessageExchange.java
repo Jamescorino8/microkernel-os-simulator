@@ -1,0 +1,92 @@
+import java.util.LinkedList;
+import java.util.Optional;
+
+public class MessageExchange extends Process {
+    private PCB[] pcbs;
+
+    public MessageExchange() {
+        super("MessageExchange");
+        this.pcbs = new PCB[100];
+    }
+
+    @Override
+    public void run() {
+        try  {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        while (true) {
+            for (PCB pcb : pcbs) {
+                if (pcb == null) continue;
+                deliverFromOutbox(pcb);
+                flushBacklog(pcb);
+            }
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    protected void registerProcess(PCB pcb) {
+        for (int i = 0; i < pcbs.length; i++) {
+            if (pcbs[i] == null) {
+                pcbs[i] = pcb;
+                return;
+            }
+        }
+        System.out.println("PCB array full, could not register: " + pcb.getProcess());
+    }
+
+    private void deliverFromOutbox(PCB pcb) {
+        Optional<Message> maybeMessage = pcb.getProcess().outbox.getMessage();
+        if (maybeMessage.isEmpty()) return;
+
+        Message message = maybeMessage.get();
+        message.setSenderPid(pcb.getPid());
+
+        PCB targetPcb = findPcbByPid(message.getTargetPid());
+        if (targetPcb == null) {
+            System.out.println("No process found for target PID: " + message.getTargetPid());
+            return;
+        }
+
+        if (targetPcb.getProcess().inbox.writeMessage(message)) {
+            if (pcb.getProcess().outboxFull.hasQueuedThreads()) {
+                pcb.getProcess().outboxFull.release();
+            }
+            if (targetPcb.getProcess().inboxEmpty.hasQueuedThreads()) {
+                targetPcb.getProcess().inboxEmpty.release();
+            }
+        } else {
+            targetPcb.getBacklog().add(message);
+        }
+    }
+
+    private PCB findPcbByPid(int pid) {
+        for (PCB pcb : pcbs) {
+            if (pcb != null && pcb.getPid() == pid) {
+                return pcb;
+            }
+        }
+        return null;
+    }
+
+    private void flushBacklog(PCB pcb) {
+        LinkedList<Message> backlog = pcb.getBacklog();
+        while (!backlog.isEmpty()) {
+            Message message = backlog.peekFirst();
+            if (pcb.getProcess().inbox.writeMessage(message)) {
+                backlog.removeFirst();
+                if (pcb.getProcess().inboxEmpty.hasQueuedThreads()) {
+                    pcb.getProcess().inboxEmpty.release();
+                }
+            } else {
+                break;
+            }
+        }
+    }
+}
