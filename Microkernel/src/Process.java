@@ -39,4 +39,9 @@ public abstract class Process implements Runnable {
         }
         return m.get();
     }
+
+    @Override
+    public String toString() {
+        return name;
+    }
 }
