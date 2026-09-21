@@ -1,12 +1,12 @@
 import java.util.Arrays;
 
-public class Message {
 /**
- * example message:
+ * example Message:
  *  var msg = new Message(0,Kernel.kernelMessageTypes.locate.ordinal(),”Console");
  *  this.sendMessage(msg);
  */
 
+public class Message {
     private int senderPid, targetPid, what;
     private Object[] data;
 
@@ -35,15 +35,12 @@ public class Message {
     protected int getSenderPid() {
         return senderPid;
     }
-
     protected int getTargetPid() {
         return targetPid;
     }
-
     protected int getWhat() {
         return what;
     }
-
     protected Object[] getData() {
         return data;
     }

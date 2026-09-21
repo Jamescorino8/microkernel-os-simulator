@@ -3,7 +3,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 public class MessageExchange extends Process {
-    private PCB[] pcbs;
+    private PCB[] pcbs; // registry of every known process
 
     public MessageExchange() {
         super("MessageExchange");
@@ -13,19 +13,19 @@ public class MessageExchange extends Process {
     @Override
     public void run() {
         try  {
-            Thread.sleep(1000);
+            Thread.sleep(1000); // give Kernel time to register all PCBs before scanning
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
 
         while (true) {
             for (PCB pcb : pcbs) {
-                if (pcb == null) continue;
+                if (pcb == null) continue; // unfilled slot
                 deliverFromOutbox(pcb);
                 flushBacklog(pcb);
             }
             try {
-                Thread.sleep(10);
+                Thread.sleep(10); // pause so other threads get CPU time between passes
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
@@ -39,7 +39,7 @@ public class MessageExchange extends Process {
                 return;
             }
         }
-        System.out.println("PCB array full, could not register: " + pcb.getProcess());
+        System.out.println("PCB array full, could not register: " + pcb.getProcess()); // no room left
     }
 
     private void deliverFromOutbox(PCB pcb) {
@@ -56,13 +56,16 @@ public class MessageExchange extends Process {
         }
 
         if (targetPcb.getProcess().inbox.writeMessage(message)) {
+            // when sender's outbox gains free slot, wake them
             if (pcb.getProcess().outboxFull.hasQueuedThreads()) {
                 pcb.getProcess().outboxFull.release();
             }
+            // when target's inbox gains a message, wake them
             if (targetPcb.getProcess().inboxEmpty.hasQueuedThreads()) {
                 targetPcb.getProcess().inboxEmpty.release();
             }
         } else {
+            // hold message when target's inbox is full
             targetPcb.getBacklog().add(message);
         }
     }
@@ -95,7 +98,7 @@ public class MessageExchange extends Process {
                     pcb.getProcess().inboxEmpty.release();
                 }
             } else {
-                break;
+                break; // stop when inbox is full
             }
         }
     }
