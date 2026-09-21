@@ -14,6 +14,7 @@ public class GoodbyeWorld extends Process {
         System.out.println(getName() + " Located Console, pid:" + consolePid);
 
         for (int i = 1; i <= 99; i++) {
-            sendMessage(new Message(consolePid, 0, "Goodbye World " + i));        }
+            sendMessage(new Message(consolePid, 0, "Goodbye World " + i));
+        }
     }
 }
