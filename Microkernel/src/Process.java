@@ -40,7 +40,7 @@ public abstract class Process implements Runnable {
         return m.get();
     }
 
-    protected Object getName() { return name; }
+    protected String getName() { return name; }
 
     @Override
     public String toString() {
