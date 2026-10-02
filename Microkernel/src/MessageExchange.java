@@ -12,7 +12,7 @@ public class MessageExchange extends Process {
 
     @Override
     public void run() {
-        try  {
+        try {
             Thread.sleep(1000); // give Kernel time to register all PCBs before scanning
         } catch (InterruptedException e) {
             e.printStackTrace();
@@ -56,13 +56,13 @@ public class MessageExchange extends Process {
         }
 
         if (targetPcb.getProcess().inbox.writeMessage(message)) {
-            // when sender's outbox gains free slot, wake them
-            if (pcb.getProcess().outboxFull.hasQueuedThreads()) {
-                pcb.getProcess().outboxFull.release();
+            // check if a slot was freed in an outbox
+            if (pcb.getState() == PCB.ProcessState.outboxFull) {
+                pcb.setState(PCB.ProcessState.runnable);
             }
-            // when target's inbox gains a message, wake them
-            if (targetPcb.getProcess().inboxEmpty.hasQueuedThreads()) {
-                targetPcb.getProcess().inboxEmpty.release();
+            // check if a message landed in an inbox
+            if (targetPcb.getState() == PCB.ProcessState.inboxEmpty) {
+                targetPcb.setState(PCB.ProcessState.runnable);
             }
         } else {
             // hold message when target's inbox is full
@@ -94,8 +94,9 @@ public class MessageExchange extends Process {
             Message message = backlog.peekFirst();
             if (pcb.getProcess().inbox.writeMessage(message)) {
                 backlog.removeFirst();
-                if (pcb.getProcess().inboxEmpty.hasQueuedThreads()) {
-                    pcb.getProcess().inboxEmpty.release();
+                // check if a message landed in an inbox
+                if (pcb.getState() == PCB.ProcessState.inboxEmpty) {
+                    pcb.setState(PCB.ProcessState.runnable);
                 }
             } else {
                 break; // stop when inbox is full

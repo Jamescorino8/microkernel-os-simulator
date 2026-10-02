@@ -1,7 +1,8 @@
 public class Kernel extends Process {
     public enum KernelMessageType {
-        createProcess, locate
+        createProcess, locate, reschedule
     }
+
     private MessageExchange messageExchange;
 
     public Kernel(Process[] startupProcesses) {
@@ -13,7 +14,6 @@ public class Kernel extends Process {
         for (Process p : startupProcesses) {
             messageExchange.registerProcess(new PCB(p)); // PIDs assigned in array order
         }
-
     }
 
     @Override

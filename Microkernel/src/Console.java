@@ -1,4 +1,4 @@
-public class Console extends Process {
+public class Console extends UserProcess {
     public Console() {
         super("Console");
     }

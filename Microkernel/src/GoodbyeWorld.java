@@ -1,4 +1,4 @@
-public class GoodbyeWorld extends Process {
+public class GoodbyeWorld extends UserProcess {
     public GoodbyeWorld() {
         super("GoodbyeWorld");
     }

@@ -1,4 +1,4 @@
-public class HelloWorld extends Process {
+public class HelloWorld extends UserProcess {
     public HelloWorld() {
         super("HelloWorld");
     }
@@ -15,6 +15,7 @@ public class HelloWorld extends Process {
 
         for (int i = 1; i <= 99; i++) {
             sendMessage(new Message(consolePid, 0, "Hello World " + i));
+            cooperate();
         }
     }
 }
