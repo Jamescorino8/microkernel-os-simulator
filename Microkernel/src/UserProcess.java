@@ -27,12 +27,15 @@ public class UserProcess extends Process {
 
     // Checks if time is up, then reschedules and waits
     public void cooperate() {
-        while (!timeUp) { // check timer
-            Message msg = getMessage(); // call getMessage()
-            sendMessage(msg);
+        if (timeUp) { // check timer
+            setForKernel(new Message(0, Kernel.KernelMessageType.reschedule.ordinal(), PCB.ProcessState.quantumExpired));
+            try {
+                stop.acquire();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            timeUp = false;
         }
-        // send Reschedule/quantExpired to Kernel
-        sendMessage(new Message(0, Kernel.KernelMessageType.reschedule.ordinal(), PCB.ProcessState.quantumExpired));
     }
 
     @Override

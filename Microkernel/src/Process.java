@@ -19,10 +19,7 @@ public abstract class Process implements Runnable {
     }
 
     protected void sendMessage(Message m) {
-        // always succeeds
-        while (!outbox.writeMessage(m)) {
-
-        }
+        
     }
 
     protected Message getMessage() {

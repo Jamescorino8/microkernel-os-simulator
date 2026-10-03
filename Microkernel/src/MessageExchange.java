@@ -22,6 +22,7 @@ public class MessageExchange extends Process {
             for (PCB pcb : pcbs) {
                 if (pcb == null) continue; // unfilled slot
                 deliverFromOutbox(pcb);
+                deliverForKernel(pcb);
                 flushBacklog(pcb);
             }
             try {
@@ -49,6 +50,10 @@ public class MessageExchange extends Process {
         Message message = maybeMessage.get();
         message.setSenderPid(pcb.getPid());
 
+        if (pcb.getState() == PCB.ProcessState.outboxFull) {
+            pcb.setState(PCB.ProcessState.runnable);
+        }
+
         PCB targetPcb = findPcbByPid(message.getTargetPid());
         if (targetPcb == null) {
             System.out.println("No process found for target PID: " + message.getTargetPid());
@@ -56,10 +61,6 @@ public class MessageExchange extends Process {
         }
 
         if (targetPcb.getProcess().inbox.writeMessage(message)) {
-            // check if a slot was freed in an outbox
-            if (pcb.getState() == PCB.ProcessState.outboxFull) {
-                pcb.setState(PCB.ProcessState.runnable);
-            }
             // check if a message landed in an inbox
             if (targetPcb.getState() == PCB.ProcessState.inboxEmpty) {
                 targetPcb.setState(PCB.ProcessState.runnable);
@@ -67,6 +68,25 @@ public class MessageExchange extends Process {
         } else {
             // hold message when target's inbox is full
             targetPcb.getBacklog().add(message);
+        }
+    }
+
+    private void deliverForKernel(PCB pcb) {
+        if (pcb.getProcess() instanceof UserProcess up) {
+            if (up.forKernel == null) {
+                return;
+            }
+
+            up.forKernel.setSenderPid(pcb.getPid());
+            PCB kernel = findPcbByPid(up.forKernel.getTargetPid());
+            if (kernel == null) {
+                System.out.println("No process found for target PID: " + up.forKernel.getTargetPid());
+                return;
+            }
+
+            if (kernel.getProcess().inbox.writeMessage(up.forKernel)) {
+                up.setForKernel(null);
+            }
         }
     }
 
