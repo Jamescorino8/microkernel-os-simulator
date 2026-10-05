@@ -17,5 +17,7 @@ public class HelloWorld extends UserProcess {
             sendMessage(new Message(consolePid, 0, "Hello World " + i));
             cooperate();
         }
+
+        sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
     }
 }

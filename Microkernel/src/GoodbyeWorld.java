@@ -15,6 +15,9 @@ public class GoodbyeWorld extends UserProcess {
 
         for (int i = 1; i <= 99; i++) {
             sendMessage(new Message(consolePid, 0, "Goodbye World " + i));
+            cooperate();
         }
+
+        sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
     }
 }

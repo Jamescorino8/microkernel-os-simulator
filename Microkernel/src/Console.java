@@ -8,6 +8,7 @@ public class Console extends UserProcess {
         while (true) {
             Message m = getMessage();
             System.out.println(m.getData()[0]);
+            cooperate();
         }
     }
 }
