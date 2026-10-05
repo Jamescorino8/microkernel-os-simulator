@@ -1,4 +1,5 @@
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 
 public abstract class Process implements Runnable {
     private String name;
@@ -6,26 +7,41 @@ public abstract class Process implements Runnable {
 
     // Protected so MessageExchange can access directly
     protected MessageQueue inbox, outbox;
-//    protected Semaphore inboxEmpty, outboxFull;
+    protected final Semaphore stop = new Semaphore(0);
 
     public Process(String name) {
         this.name = name;
         this.inbox = new MessageQueue();
         this.outbox = new MessageQueue();
-//        this.inboxEmpty = new Semaphore(0);
-//        this.outboxFull = new Semaphore(0);
-        this.thread = new Thread(this);
+        this.thread = new Thread(() -> {
+            beforeRun();
+            run();
+        });
         this.thread.start(); // last line
     }
 
+    protected void beforeRun() {
+    }
+
+    // never gets reschedule so just waits until room
     protected void sendMessage(Message m) {
-        
+        while (!outbox.writeMessage(m)) {
+            try {
+                Thread.sleep(1);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     protected Message getMessage() {
-        // always succeeds
         Optional<Message> m = inbox.getMessage();
         while (m.isEmpty()) {
+            try {
+                Thread.sleep(1); // don't burn a whole CPU core spinning
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             m = inbox.getMessage();
         }
         return m.get();
