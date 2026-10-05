@@ -10,7 +10,7 @@ public class PCB {
     private int pid;
     private Process process;
     private LinkedList<Message> backlog; // messages MessageExchange couldn't deliver
-    private ProcessState state;
+    private volatile ProcessState state; // written by MessageExchange and Kernel threads
 
     public PCB(Process process) {
         this.pid = nextPid++;

@@ -90,7 +90,22 @@ public class MessageExchange extends Process {
         }
     }
 
-    private PCB findPcbByPid(int pid) {
+    protected PCB[] getPcbs() {
+        return pcbs;
+    }
+
+    // clears the PCB slot for an exiting process (never the Kernel, PID 0)
+    protected void removePcb(int pid) {
+        if (pid == 0) return;
+        for (int i = 0; i < pcbs.length; i++) {
+            if (pcbs[i] != null && pcbs[i].getPid() == pid) {
+                pcbs[i] = null;
+                return;
+            }
+        }
+    }
+
+    protected PCB findPcbByPid(int pid) {
         for (PCB pcb : pcbs) {
             if (pcb != null && pcb.getPid() == pid) {
                 return pcb;

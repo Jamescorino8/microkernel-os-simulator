@@ -13,6 +13,10 @@ public class MessageQueue {
         count = 0;
     }
 
+    protected boolean isEmpty() { return count == 0; }
+
+    protected boolean isFull() { return count == messages.length; }
+
     protected boolean writeMessage(Message m) {
         if (count == messages.length) { return false; } // blocks and retries when full
         messages[head] = m;
