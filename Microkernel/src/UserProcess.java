@@ -1,7 +1,17 @@
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public abstract class UserProcess extends Process {
-    private static final long QUANTUM_MS = 50;
+    private static final long QUANTUM_MS = 100;
+
+    // one shared timer for every user process; daemon so it never keeps the program alive
+    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r);
+        t.setDaemon(true);
+        return t;
+    });
 
     /**
      * A reschedule message for the Kernel, kept here instead of in the outbox because the outbox may be full.
@@ -59,21 +69,14 @@ public abstract class UserProcess extends Process {
         startTimer();
     }
 
-    // each quantum gets its own timer thread; it only counts if no newer quantum has started
+    // each quantum schedules one task; it only counts if no newer quantum has started
     private void startTimer() {
         int myId = ++quantumId;
-        Thread timer = new Thread(() -> {
-            try {
-                Thread.sleep(QUANTUM_MS);
-            } catch (InterruptedException e) {
-                return;
-            }
+        TIMER.schedule(() -> {
             if (quantumId == myId) {
                 timeUp = true;
             }
-        });
-        timer.setDaemon(true);
-        timer.start();
+        }, QUANTUM_MS, TimeUnit.MILLISECONDS);
     }
 
     public void setForKernel(Message msg) {
