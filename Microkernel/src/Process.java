@@ -7,6 +7,7 @@ public abstract class Process implements Runnable {
 
     // Protected so MessageExchange can access directly
     protected MessageQueue inbox, outbox;
+    // The Kernel release()s this to let a UserProcess run; created here so it exists before the thread starts
     protected final Semaphore stop = new Semaphore(0);
 
     public Process(String name) {
@@ -20,6 +21,7 @@ public abstract class Process implements Runnable {
         this.thread.start(); // last line
     }
 
+    // Runs on the new thread before run(); UserProcess uses it to wait for its first turn
     protected void beforeRun() {
     }
 

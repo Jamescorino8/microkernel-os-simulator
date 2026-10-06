@@ -4,13 +4,12 @@ public abstract class UserProcess extends Process {
     private static final long QUANTUM_MS = 50;
 
     /**
-     * if the outbox is full, and we need to communicate with the kernel to tell it to put our
-     * process to sleep, This is used only for a new message, reschedule.Deliver this message in
-     * MessageExchange (when it exists).
+     * A reschedule message for the Kernel, kept here instead of in the outbox because the outbox may be full.
+     * MessageExchange delivers it to the Kernel and then clears it.
      */
     protected volatile Message forKernel;
-    private volatile boolean timeUp = false; // written by the timer thread, read by this process's thread
-    private volatile int quantumId = 0; // lets a stale timer from an earlier quantum be ignored
+    private volatile boolean timeUp = false;
+    private volatile int quantumId = 0;
 
     public UserProcess(String name) {
         super(name);
@@ -21,7 +20,7 @@ public abstract class UserProcess extends Process {
         sleepUntilScheduled(); // wait for the Kernel's first release()
     }
 
-    // Checks if time is up, then reschedules and waits
+    // Subclasses call this in their work loops; it only does something once the quantum has expired
     public void cooperate() {
         if (timeUp) { // check timer
             setForKernel(new Message(0, Kernel.KernelMessageType.reschedule.ordinal(), PCB.ProcessState.quantumExpired));
@@ -49,6 +48,7 @@ public abstract class UserProcess extends Process {
         return m.get();
     }
 
+    // Blocks until the Kernel release()s stop, then begins a fresh quantum
     private void sleepUntilScheduled() {
         try {
             stop.acquire();
@@ -61,7 +61,7 @@ public abstract class UserProcess extends Process {
 
     // each quantum gets its own timer thread; it only counts if no newer quantum has started
     private void startTimer() {
-        int myId = ++quantumId; // only this process's thread writes quantumId
+        int myId = ++quantumId;
         Thread timer = new Thread(() -> {
             try {
                 Thread.sleep(QUANTUM_MS);

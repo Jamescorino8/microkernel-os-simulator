@@ -71,6 +71,8 @@ public class MessageExchange extends Process {
         }
     }
 
+    // Moves a user process's pending reschedule note into the Kernel's inbox. The note is cleared only
+    // after the write succeeds, so a full Kernel inbox just means a retry on the next pass.
     private void deliverForKernel(PCB pcb) {
         if (pcb.getProcess() instanceof UserProcess up) {
             if (up.forKernel == null) {
