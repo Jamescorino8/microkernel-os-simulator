@@ -1,5 +1,11 @@
 import java.util.HashMap;
 
+/**
+ * setDirectory, addDirectory, removeFile, removeDirectory     [path]              no reply on success
+ * addFile, writeFile                                          [path, byte[]]      no reply on success
+ * list                                                        [path]              reply: one listEntry per entry, then listEnd
+ * readFile                                                    [path]              reply: readReply [byte[]]
+ */
 public class FileSystem extends UserProcess {
     public enum FileSystemMessageType {
         setDirectory, addFile, addDirectory, removeFile, removeDirectory, list, readFile, writeFile,
@@ -21,9 +27,147 @@ public class FileSystem extends UserProcess {
         while (true) {
             Message m = getMessage();
 
-            sendError(m, "unknown filesystem request: " + m.getWhat());
+            if (m.getWhat() == FileSystemMessageType.setDirectory.ordinal()) {
+                handleSetDirectory(m);
+            } else if (m.getWhat() == FileSystemMessageType.addFile.ordinal()) {
+                handleAddFile(m);
+            } else if (m.getWhat() == FileSystemMessageType.addDirectory.ordinal()) {
+                handleAddDirectory(m);
+            } else if (m.getWhat() == FileSystemMessageType.removeFile.ordinal()) {
+                handleRemoveFile(m);
+            } else if (m.getWhat() == FileSystemMessageType.removeDirectory.ordinal()) {
+                handleRemoveDirectory(m);
+            } else if (m.getWhat() == FileSystemMessageType.list.ordinal()) {
+                handleList(m);
+            } else if (m.getWhat() == FileSystemMessageType.readFile.ordinal()) {
+                handleReadFile(m);
+            } else if (m.getWhat() == FileSystemMessageType.writeFile.ordinal()) {
+                handleWriteFile(m);
+            } else {
+                sendError(m, "unknown filesystem request: " + m.getWhat());
+            }
             cooperate();
         }
+    }
+
+    private void handleSetDirectory(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (target instanceof Directory dir) {
+            cwds.put(m.getSenderPid(), dir);
+        } else {
+            wrongType(m, "setDirectory", path, target, "directory");
+        }
+    }
+
+    private void handleAddFile(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+        byte[] data = bytesArg(m);
+        if (data == null) return;
+
+        Directory parent = parentOf(path, cwdOf(m));
+        String name = lastName(path);
+        if (checkCanCreate(m, "addFile", path, parent, name)) {
+            parent.add(new File(name, parent, data));
+        }
+    }
+
+    private void handleAddDirectory(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        Directory parent = parentOf(path, cwdOf(m));
+        String name = lastName(path);
+        if (checkCanCreate(m, "addDirectory", path, parent, name)) {
+            parent.add(new Directory(name, parent));
+        }
+    }
+
+    private void handleRemoveFile(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (target instanceof File file) {
+            file.getParent().remove(file);
+        } else {
+            wrongType(m, "removeFile", path, target, "file");
+        }
+    }
+
+    private void handleRemoveDirectory(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (!(target instanceof Directory dir)) {
+            wrongType(m, "removeDirectory", path, target, "directory");
+        } else if (dir == root) {
+            sendError(m, "removeDirectory: cannot remove the root directory");
+        } else if (!dir.isEmpty()) {
+            sendError(m, "removeDirectory: " + path + " is not empty");
+        } else {
+            dir.getParent().remove(dir);
+        }
+    }
+
+    private void handleList(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (!(target instanceof Directory dir)) {
+            wrongType(m, "list", path, target, "directory");
+            return;
+        }
+
+        for (FileSystemEntry entry : dir.getEntries()) {
+            sendMessage(new Message(m.getSenderPid(), FileSystemMessageType.listEntry.ordinal(), entry.describe()));
+        }
+        sendMessage(new Message(m.getSenderPid(), FileSystemMessageType.listEnd.ordinal(), dir.getEntries().size()));
+    }
+
+    private void handleReadFile(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (target instanceof File file) {
+            sendMessage(new Message(m.getSenderPid(), FileSystemMessageType.readReply.ordinal(), file.getData()));
+        } else {
+            wrongType(m, "readFile", path, target, "file");
+        }
+    }
+
+    private void handleWriteFile(Message m) {
+        String path = pathArg(m);
+        if (path == null) return;
+        byte[] data = bytesArg(m);
+        if (data == null) return;
+
+        FileSystemEntry target = resolve(path, cwdOf(m));
+        if (target instanceof File file) {
+            file.setData(data);
+        } else {
+            wrongType(m, "writeFile", path, target, "file");
+        }
+    }
+
+    // checks for addFile and addDirectory
+    private boolean checkCanCreate(Message m, String action, String path, Directory parent, String name) {
+        if (parent == null) {
+            sendError(m, action + ": parent directory of " + path + " does not exist");
+        } else if (name.isEmpty() || name.equals(".") || name.equals("..") || name.equals("/")) {
+            sendError(m, action + ": " + path + " is not a valid name");
+        } else if (parent.find(name) != null) {
+            sendError(m, action + ": " + path + " already exists");
+        } else {
+            return true;
+        }
+        return false;
     }
 
     // go through path one name at a time
