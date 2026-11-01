@@ -10,8 +10,14 @@ public class Init extends UserProcess {
         cooperate();
         sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new Disk()));
         cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new FileSystem()));
+        cooperate();
 
         sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new DiskTest()));
+        cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new FileSystemTest("FileSystemTestA", "alice")));
+        cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new FileSystemTest("FileSystemTestB", "bob")));
         cooperate();
 
         sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
