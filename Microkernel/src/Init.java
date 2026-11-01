@@ -6,12 +6,12 @@ public class Init extends UserProcess {
 
     @Override
     public void run() {
-        // Console first, so it is registered before HelloWorld and GoodbyeWorld ask to locate it
         sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new Console()));
         cooperate();
-        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new HelloWorld()));
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new Disk()));
         cooperate();
-        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new GoodbyeWorld()));
+
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new DiskTest()));
         cooperate();
 
         sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
