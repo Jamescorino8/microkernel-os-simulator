@@ -1,5 +1,5 @@
 // Simulated RAM. Not a process: only L3 calls it, through whole-line transfers.
-public class MainMemory {
+public class MainMemory implements MemoryLevel {
     private final int[] memory = new int[MemoryConfig.MEMORY_SIZE];
 
     // Returns a COPY of the line FROM memory starting at baseAddress.
