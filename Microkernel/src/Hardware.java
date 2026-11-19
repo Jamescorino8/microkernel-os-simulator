@@ -1,7 +1,6 @@
 import java.util.Arrays;
 
-// The simulated MMU + cache hierarchy. A singleton: one machine shared by every process and the Kernel.
-// Builds L1 -> L2 -> L3 -> MainMemory but only ever calls L1 directly.
+// Simulated MMU + L1/L2/L3/memory; shared by all processes and the Kernel, and only calls L1
 public class Hardware {
     private static final Hardware INSTANCE = new Hardware();
     private final MainMemory memory;
@@ -25,7 +24,7 @@ public class Hardware {
         return INSTANCE;
     }
 
-    // synchronized a user thread (load/store) and the Kernel thread (remap) both call in
+    // synchronized: user threads (load/store) and the Kernel thread (remap) both call in
     // read one int at a virtual address
     public synchronized int load(int vAddress) throws MemoryAccessViolation {
         int physical = translate(vAddress);

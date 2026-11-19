@@ -2,8 +2,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 public class Kernel extends Process {
-    // true = some process owns that physical page. Kernel thread only. Safe even though Process's constructor starts
-    // our thread before this initializer runs: run() blocks in getMessage(), and MessageExchange waits 1s first.
+    // true = some process owns that physical page
     private final boolean[] pageInUse = new boolean[MemoryConfig.NUM_PAGES];
 
     public enum KernelMessageType {
@@ -185,11 +184,11 @@ public class Kernel extends Process {
         for (int p : a.pages()) {
             pageInUse[p] = false;
         }
-        // free() calls remap() and make the freed addresses fault from now on
+        // free calls remap, so freed addresses fault from now on
         if (pcb == runningPcb()) {
             Hardware.getInstance().remap(buildMappings(pcb));
         }
-        // free now replies. the sender waits here, so it can't be using Hardware while we remap
+        // the sender waits for this reply, so it can't use Hardware while we remap
         sendMessage(new Message(m.getSenderPid(), KernelMessageType.free.ordinal(), vAddress));
         System.out.println("Kernel: " + name + " freed v" + vAddress + ", free pages: " + freePageCount());
     }

@@ -1,5 +1,4 @@
-// Anything that can sit below a cache: another Cache, or MainMemory.
-// Traffic between levels is always whole lines at line-aligned base addresses.
+// Anything below a cache (Cache or MainMemory); traffic is always whole, line-aligned lines
 public interface MemoryLevel {
     int[] loadLine(int baseAddress);
 

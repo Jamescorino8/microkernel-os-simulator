@@ -1,4 +1,4 @@
-// Several run at once, each re-verifying its last round's values after other processes ran, to catch lost or leaked data.
+// Several run at once; each re-checks its previous round's data to catch lost or leaked writes
 public class MemoryStressTest extends UserProcess {
     private final int tag;
     private final int pagesFirst;
