@@ -13,6 +13,9 @@ public class Cache implements MemoryLevel {
     private final CacheLine[] lines;
     private final int[] nextVictim;
     private final MemoryLevel next;
+    private final int accessCost;
+
+    private long cycles;
 
     // Builds an empty cache of numLines lines grouped into sets of `ways` lines, sitting on top of `next`.
     // numLines must divide evenly into sets.
@@ -31,11 +34,13 @@ public class Cache implements MemoryLevel {
         for (int i = 0; i < numLines; i++) {
             lines[i] = new CacheLine();
         }
+        accessCost = Math.max(1, (int) Math.ceil(numLines * MemoryConfig.LINE_SIZE / (double) MemoryConfig.INTS_PER_CACHE_CYCLE));
     }
 
     // Hardware calls this on L1: one int at any physical address.
     // if the cache holds the address, satisfy the load; if not, fill from the next level, then complete it.
     public int load(int address) {
+        cycles += accessCost;
         int offset = address % MemoryConfig.LINE_SIZE; // position inside the line
         int base = address - offset; // rounded down to the line boundary
         CacheLine line = getLine(base); // hit, or fill on miss
@@ -46,6 +51,7 @@ public class Cache implements MemoryLevel {
     // Same lookup as load (fill on miss), then change the one int and mark the line dirty,
     // so it gets written down when it is evicted.
     public void store(int address, int value) {
+        cycles += accessCost;
         int offset = address % MemoryConfig.LINE_SIZE;
         int base = address - offset;
         CacheLine line = getLine(base);
@@ -57,6 +63,7 @@ public class Cache implements MemoryLevel {
     // Returns a COPY of one line, so the caller can't change our data by accident.
     @Override
     public int[] loadLine(int baseAddress) {
+        cycles += accessCost;
         CacheLine line = getLine(baseAddress);
         int[] copy = new int[MemoryConfig.LINE_SIZE];
         System.arraycopy(line.data, 0, copy, 0, MemoryConfig.LINE_SIZE);
@@ -67,6 +74,7 @@ public class Cache implements MemoryLevel {
     // Copies the ints in and marks the line dirty, since the level below us is now out of date.
     @Override
     public void storeLine(int baseAddress, int[] value) {
+        cycles += accessCost;
         CacheLine line = getLine(baseAddress);
         System.arraycopy(value, 0, line.data, 0, MemoryConfig.LINE_SIZE);
         line.dirty = true;
@@ -144,5 +152,17 @@ public class Cache implements MemoryLevel {
         } else {
             return line;
         }
+    }
+
+    public long getCycles() {
+        return cycles;
+    }
+
+    public void resetCycles() {
+        cycles = 0;
+    }
+
+    public int getAccessCost() {
+        return accessCost; // FIX: was return 0 (a stub), so the timing report showed every cache costing 0
     }
 }
