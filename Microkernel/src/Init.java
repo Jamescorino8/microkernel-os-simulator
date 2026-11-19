@@ -23,6 +23,12 @@ public class Init extends UserProcess {
         cooperate();
         sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new SegfaultTest()));
         cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new MemoryStressTest("StressA", 1, 3, 2, 5000)));
+        cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new MemoryStressTest("StressB", 2, 4, 1, 5000)));
+        cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new MemoryStressTest("StressC", 3, 2, 3, 5000)));
+        cooperate();
 
         sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
     }
