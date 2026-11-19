@@ -1,21 +1,25 @@
+import java.util.ArrayList;
+import java.util.Arrays;
+
 public class Kernel extends Process {
+    // true = some process owns that physical page. Kernel thread only. Safe even though Process's constructor starts
+    // our thread before this initializer runs: run() blocks in getMessage(), and MessageExchange waits 1s first.
+    private final boolean[] pageInUse = new boolean[MemoryConfig.NUM_PAGES];
+
     public enum KernelMessageType {
-        createProcess, locate, reschedule, exit
+        createProcess, locate, reschedule, exit, allocate, free, allocateFailed
     }
 
     private MessageExchange messageExchange;
-    private int lastScheduled = 0; // array index of the last process started; round robin resumes after it
+    private int lastScheduled = 0; // array index of the last process started; round-robin resumes after it
 
     public Kernel(Process[] startupProcesses) {
         super("kernel");
         this.messageExchange = new MessageExchange(); // starts MessageExchange's thread
-
         messageExchange.registerProcess(new PCB(this)); // first PCB created , PID 0
-
         for (Process p : startupProcesses) {
             messageExchange.registerProcess(new PCB(p)); // PIDs assigned in array order
         }
-
         scheduleNext(); // nothing is running yet, so start the first process
     }
 
@@ -23,7 +27,6 @@ public class Kernel extends Process {
     public void run() {
         while (true) {
             Message m = getMessage(); // blocks until a message arrives
-
             if (m.getWhat() == KernelMessageType.createProcess.ordinal()) {
                 handleCreateProcess(m);
             } else if (m.getWhat() == KernelMessageType.locate.ordinal()) {
@@ -32,6 +35,10 @@ public class Kernel extends Process {
                 handleReschedule(m);
             } else if (m.getWhat() == KernelMessageType.exit.ordinal()) {
                 handleExit(m);
+            } else if (m.getWhat() == KernelMessageType.allocate.ordinal()) {
+                handleAllocate(m);
+            } else if (m.getWhat() == KernelMessageType.free.ordinal()) {
+                handleFree(m);
             }
         }
     }
@@ -41,14 +48,13 @@ public class Kernel extends Process {
         if (sender != null) {
             PCB.ProcessState reason = (PCB.ProcessState) m.getData()[0];
             Process p = sender.getProcess();
-
             sender.setState(reason);
             // The state is set first, then re-checked: if MessageExchange already delivered the message
             // (or freed the slot) before the state was set, it had nothing to flip, so fix it here.
             // A quantum that expired just means "go to the back of the line", so it stays runnable.
             if (reason == PCB.ProcessState.quantumExpired
-                    || (reason == PCB.ProcessState.inboxEmpty && !p.inbox.isEmpty())
-                    || (reason == PCB.ProcessState.outboxFull && !p.outbox.isFull())) {
+                || (reason == PCB.ProcessState.inboxEmpty && !p.inbox.isEmpty())
+                || (reason == PCB.ProcessState.outboxFull && !p.outbox.isFull())) {
                 sender.setState(PCB.ProcessState.runnable);
             }
         }
@@ -60,7 +66,7 @@ public class Kernel extends Process {
         scheduleNext();
     }
 
-    // round robin: resume the scan after the last process started, wrapping around, skipping the Kernel
+    // round-robin: resume the scan after the last process started, wrapping around, skipping the Kernel
     private void scheduleNext() {
         PCB[] pcbs = messageExchange.getPcbs();
         for (int i = 1; i <= pcbs.length; i++) {
@@ -91,5 +97,74 @@ public class Kernel extends Process {
             sendMessage(reply);
         }
         // if found == null, no reply sent
+    }
+
+    private int freePageCount() {
+        int count = 0;
+        for (boolean page : pageInUse) {
+            if (!page) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private void handleAllocate(Message m) {
+        PCB pcb = messageExchange.findPcbByPid(m.getSenderPid());
+        int count = (Integer) m.getData()[0];
+
+        if (count <= 0) {
+            sendMessage(new Message(m.getSenderPid(), KernelMessageType.allocateFailed.ordinal(), "bad page count: " + count));
+            return;
+        }
+
+        int[] pages = new int[count];
+        int found = 0;
+        for (int i = 0; i < pageInUse.length && found < count; i++) {
+            if (!pageInUse[i]) {
+                pages[found++] = i;
+            }
+        }
+        if (found < count) {
+            sendMessage(new Message(m.getSenderPid(), KernelMessageType.allocateFailed.ordinal(), "only " + freePageCount() + " pages free"));
+            return;
+        }
+
+        for (int p : pages) {
+            pageInUse[p] = true;
+        }
+        int vAddress = pcb.reserveVirtual(count);
+        pcb.addAllocation(new PCB.Allocation(vAddress, pages));
+        sendMessage(new Message(m.getSenderPid(), KernelMessageType.allocate.ordinal(), vAddress));
+
+        System.out.println("Kernel: " + pcb.getProcess().getName() + " allocated " + count + " pages at v" + vAddress
+            + " " + Arrays.toString(pages) + ", free pages: " + freePageCount());
+        System.out.println("Kernel: " + pcb.getProcess().getName() + " mappings " + Arrays.toString(buildMappings(pcb)));
+    }
+
+    private void handleFree(Message m) {
+        PCB pcb = messageExchange.findPcbByPid(m.getSenderPid());
+        int vAddress = (Integer) m.getData()[0];
+        String name = pcb.getProcess().getName();
+
+        PCB.Allocation a = pcb.removeAllocation(vAddress);
+        if (a == null) {
+            System.out.println("Kernel: " + name + " freed v" + vAddress + " but has no allocation there");
+            return;
+        }
+        for (int p : a.pages()) {
+            pageInUse[p] = false;
+        }
+        System.out.println("Kernel: " + name + " freed v" + vAddress + ", free pages: " + freePageCount());
+    }
+    
+    private Mapping[] buildMappings(PCB pcb) {
+        ArrayList<Mapping> result = new ArrayList<>();
+        for (PCB.Allocation a : pcb.getAllocations()) {
+            for (int i = 0; i < a.pages().length; i++) {
+                result.add(new Mapping(a.vAddress() + i * MemoryConfig.PAGE_SIZE, a.pages()[i] * MemoryConfig.PAGE_SIZE));
+            }
+        }
+        return result.toArray(new Mapping[0]);
     }
 }
