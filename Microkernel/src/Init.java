@@ -21,6 +21,8 @@ public class Init extends UserProcess {
         cooperate();
         sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new AllocTest()));
         cooperate();
+        sendMessage(new Message(0, Kernel.KernelMessageType.createProcess.ordinal(), new SegfaultTest()));
+        cooperate();
 
         sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
     }

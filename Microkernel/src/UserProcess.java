@@ -82,4 +82,59 @@ public abstract class UserProcess extends Process {
     public void setForKernel(Message msg) {
         this.forKernel = msg;
     }
+
+    // Returns the virtual address, or -1 if the Kernel said no
+    protected int allocate(int pages) {
+        sendMessage(new Message(0, Kernel.KernelMessageType.allocate.ordinal(), pages));
+        Message reply = getMessage();
+        if (reply.getWhat() == Kernel.KernelMessageType.allocate.ordinal()) {
+            int vAddress = (int) reply.getData()[0];
+            System.out.println(getName() + " allocated " + pages + " pages at v" + vAddress);
+            return vAddress;
+        }
+        System.out.println(getName() + " allocate " + pages + " failed: " + reply.getData()[0]);
+        return -1;
+    }
+
+    // Waits for the reply
+    protected void free(int vAddress) {
+        sendMessage(new Message(0, Kernel.KernelMessageType.free.ordinal(), vAddress));
+        Message reply = getMessage();
+        if (reply.getWhat() == Kernel.KernelMessageType.free.ordinal()) {
+            System.out.println(getName() + " freed v" + vAddress);
+        } else {
+            System.out.println(getName() + " free v" + vAddress + " failed: " + reply.getData()[0]);
+        }
+    }
+
+    // Segfault: this process is killed and never returns.
+    protected int load(int vAddress) {
+        try {
+            return Hardware.getInstance().load(vAddress);
+        } catch (MemoryAccessViolation e) {
+            killSelf(e);
+        }
+        return 0;
+    }
+
+    protected void store(int vAddress, int value) {
+        try {
+            Hardware.getInstance().store(vAddress, value);
+        } catch (MemoryAccessViolation e) {
+            killSelf(e);
+        }
+    }
+
+    // Print the segfault, tell the Kernel to exit (it frees our pages), then block forever
+    private void killSelf(MemoryAccessViolation e) {
+        System.out.println(getName() + " segfault: " + e.getMessage() + ", killed");
+        sendMessage(new Message(0, Kernel.KernelMessageType.exit.ordinal()));
+        while (true) {
+            try {
+                stop.acquire();
+            } catch (InterruptedException ignored) {
+                // stay dead
+            }
+        }
+    }
 }
