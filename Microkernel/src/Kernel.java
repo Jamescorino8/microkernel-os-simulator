@@ -7,7 +7,7 @@ public class Kernel extends Process {
     private final boolean[] pageInUse = new boolean[MemoryConfig.NUM_PAGES];
 
     public enum KernelMessageType {
-        createProcess, locate, reschedule, exit, allocate, free, allocateFailed
+        createProcess, locate, reschedule, exit, allocate, free, allocateFailed, freeFailed
     }
 
     private MessageExchange messageExchange;
@@ -61,9 +61,33 @@ public class Kernel extends Process {
         scheduleNext();
     }
 
+    // exit() frees all memory. Look the PCB up before removePcb deletes it.
     private void handleExit(Message m) {
+        PCB pcb = messageExchange.findPcbByPid(m.getSenderPid());
+        if (pcb != null) {
+            int released = releaseAll(pcb);
+            System.out.println("Kernel: " + pcb.getProcess().getName() + " exited, released " + released
+                + " pages, free pages: " + freePageCount());
+        }
         messageExchange.removePcb(m.getSenderPid());
         scheduleNext();
+    }
+
+    // Gives back every page the process still holds. Returns how many.
+    private int releaseAll(PCB pcb) {
+        int released = 0;
+        for (PCB.Allocation a : pcb.getAllocations()) {
+            for (int p : a.pages()) {
+                pageInUse[p] = false;
+            }
+            released += a.pages().length;
+        }
+        pcb.getAllocations().clear();
+        return released;
+    }
+
+    private PCB runningPcb() {
+        return messageExchange.getPcbs()[lastScheduled];
     }
 
     // round-robin: resume the scan after the last process started, wrapping around, skipping the Kernel
@@ -75,6 +99,8 @@ public class Kernel extends Process {
             if (pcb == null || pcb.getPid() == 0) continue; // empty slot, or the Kernel itself
             if (pcb.getState() == PCB.ProcessState.runnable && pcb.getProcess() instanceof UserProcess) {
                 lastScheduled = index;
+                // install this process's memory before it runs
+                Hardware.getInstance().remap(buildMappings(pcb));
                 pcb.getProcess().stop.release(); // let it run
                 return;
             }
@@ -135,11 +161,14 @@ public class Kernel extends Process {
         }
         int vAddress = pcb.reserveVirtual(count);
         pcb.addAllocation(new PCB.Allocation(vAddress, pages));
+        // map the new pages before it can use them
+        if (pcb == runningPcb()) {
+            Hardware.getInstance().remap(buildMappings(pcb));
+        }
         sendMessage(new Message(m.getSenderPid(), KernelMessageType.allocate.ordinal(), vAddress));
 
         System.out.println("Kernel: " + pcb.getProcess().getName() + " allocated " + count + " pages at v" + vAddress
             + " " + Arrays.toString(pages) + ", free pages: " + freePageCount());
-        System.out.println("Kernel: " + pcb.getProcess().getName() + " mappings " + Arrays.toString(buildMappings(pcb)));
     }
 
     private void handleFree(Message m) {
@@ -150,14 +179,21 @@ public class Kernel extends Process {
         PCB.Allocation a = pcb.removeAllocation(vAddress);
         if (a == null) {
             System.out.println("Kernel: " + name + " freed v" + vAddress + " but has no allocation there");
+            sendMessage(new Message(m.getSenderPid(), KernelMessageType.freeFailed.ordinal(), "no allocation at v" + vAddress));
             return;
         }
         for (int p : a.pages()) {
             pageInUse[p] = false;
         }
+        // free() calls remap() and make the freed addresses fault from now on
+        if (pcb == runningPcb()) {
+            Hardware.getInstance().remap(buildMappings(pcb));
+        }
+        // free now replies. the sender waits here, so it can't be using Hardware while we remap
+        sendMessage(new Message(m.getSenderPid(), KernelMessageType.free.ordinal(), vAddress));
         System.out.println("Kernel: " + name + " freed v" + vAddress + ", free pages: " + freePageCount());
     }
-    
+
     private Mapping[] buildMappings(PCB pcb) {
         ArrayList<Mapping> result = new ArrayList<>();
         for (PCB.Allocation a : pcb.getAllocations()) {

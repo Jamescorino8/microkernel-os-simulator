@@ -25,20 +25,21 @@ public class Hardware {
         return INSTANCE;
     }
 
+    // synchronized a user thread (load/store) and the Kernel thread (remap) both call in
     // read one int at a virtual address
-    public int load(int vAddress) throws MemoryAccessViolation {
+    public synchronized int load(int vAddress) throws MemoryAccessViolation {
         int physical = translate(vAddress);
         return l1.load(physical);
     }
 
     // write one int at a virtual address
-    public void store(int vAddress, int value) throws MemoryAccessViolation {
+    public synchronized void store(int vAddress, int value) throws MemoryAccessViolation {
         int physical = translate(vAddress);
         l1.store(physical, value);
     }
 
-    // empty and install new tables to caches.
-    public void remap(Mapping[] newOne) {
+    // Kernel, on context switch: empty the caches and TLB and install the new table
+    public synchronized void remap(Mapping[] newOne) {
         l1.clear();
         l2.clear();
         l3.clear();
@@ -47,11 +48,11 @@ public class Hardware {
         mappings = newOne.clone();
     }
 
-    public int getTlbMisses() {
+    public synchronized int getTlbMisses() {
         return tlbMisses;
     }
 
-    // translate Virtual -> physical
+    // translate Virtual to physical
     private int translate(int vAddress) throws MemoryAccessViolation {
         if (vAddress < 0) {
             throw new MemoryAccessViolation(vAddress);
@@ -88,7 +89,7 @@ public class Hardware {
         }
         return null;
     }
-    
+
     private void tlbInsert(Mapping m) {
         tlb[nextTlbVictim] = m;
         nextTlbVictim = (nextTlbVictim + 1) % tlb.length;
