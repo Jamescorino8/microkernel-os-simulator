@@ -18,4 +18,10 @@ public class MemoryConfig {
     public static final int MEMORY_CYCLES = 200; // every loadLine/storeLine on MainMemory
     public static final int TLB_MISS_CYCLES = 200; // one memory access to refill from the mapping table
     public static final int INTS_PER_CACHE_CYCLE = 100; // cache access cost = ceil(cache ints / 100)
+
+    // Transistor Cost
+    public static final int ADDRESS_BITS = 32;
+    public static final int INT_BITS = 32;
+    public static final int TRANSISTORS_PER_STORED_BIT = 6;
+    public static final int TRANSISTORS_PER_COMPARED_BIT = 3;
 }

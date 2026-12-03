@@ -113,6 +113,22 @@ public class Hardware {
                 + "TOTAL: " + total + " cycles";
     }
 
+    // {L1, L2, L3, TLB}
+    public synchronized long[] transistorCounts() {
+        return new long[]{l1.transistorCount(), l2.transistorCount(), l3.transistorCount(),
+                TransistorCost.tlbCost(tlb.length, MemoryConfig.PAGE_SIZE)};
+    }
+
+    public synchronized String transistorReport() {
+        long[] t = transistorCounts();
+        long total = t[0] + t[1] + t[2] + t[3];
+        return "L1: " + t[0] + " transistors\n"
+                + "L2: " + t[1] + " transistors\n"
+                + "L3: " + t[2] + " transistors\n"
+                + "TLB: " + t[3] + " transistors\n"
+                + "TOTAL: " + total + " transistors";
+    }
+
     // Zero every counter so a test measures only itself
     public synchronized void resetTiming() {
         l1.resetCycles();
