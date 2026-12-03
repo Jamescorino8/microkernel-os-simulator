@@ -75,7 +75,7 @@ public class CacheTest {
     // a third line in a full 2-way set evicts the oldest way
     private static void testTwoWayRoundRobin() {
         CountingMemory counter = new CountingMemory(new MainMemory());
-        Cache cache = new Cache("2way", 4, 2, counter); // 2 sets of 2
+        Cache cache = new Cache("2way", 4, 2, counter, ReplacementPolicy.ROUND_ROBIN); // 2 sets of 2
 
         cache.load(0);
         cache.load(16);
@@ -90,13 +90,45 @@ public class CacheTest {
         check("2-way round-robin victim", counter.loadCount == 4);
     }
 
+    private static void testLru() {
+        CountingMemory counter = new CountingMemory(new MainMemory());
+        Cache cache = new Cache("lru", 4, 2, counter, ReplacementPolicy.LRU);
+
+        cache.load(0);
+        cache.load(16);
+        cache.load(0);
+        cache.load(32);
+        cache.load(0);
+        check("LRU evicts least recently used", counter.loadCount == 3);
+    }
+
+    private static void testRandomFillsEmptyFirst() {
+        CountingMemory counter = new CountingMemory(new MainMemory());
+        Cache cache = new Cache("random", 4, 4, counter, ReplacementPolicy.RANDOM);
+
+        for (int pass = 0; pass < 2; pass++) {
+            cache.load(0);
+            cache.load(32);
+            cache.load(64);
+            cache.load(96);
+        }
+        check("random fills empty lines first", counter.loadCount == 4);
+    }
+
     // Real-size L1 -> L2 -> L3 chain over a range bigger than L3
     private static void testChain() {
         MainMemory mem = new MainMemory();
-        Cache l3 = new Cache("L3", MemoryConfig.L3_LINES, MemoryConfig.L3_WAYS, mem);
-        Cache l2 = new Cache("L2", MemoryConfig.L2_LINES, MemoryConfig.L2_WAYS, l3);
-        Cache l1 = new Cache("L1", MemoryConfig.L1_LINES, MemoryConfig.L1_WAYS, l2);
-        int range = 2 * MemoryConfig.L3_LINES * MemoryConfig.LINE_SIZE;
+        MemoryLevel below = mem;
+        Cache l3 = MemoryConfig.L3_SIZE == 0 ? null : new Cache("L3", MemoryConfig.L3_LINES, MemoryConfig.L3_WAYS, below);
+        if (l3 != null) {
+            below = l3;
+        }
+        Cache l2 = MemoryConfig.L2_SIZE == 0 ? null : new Cache("L2", MemoryConfig.L2_LINES, MemoryConfig.L2_WAYS, below);
+        if (l2 != null) {
+            below = l2;
+        }
+        Cache l1 = new Cache("L1", MemoryConfig.L1_LINES, MemoryConfig.L1_WAYS, below);
+        int range = Math.min(2 * (MemoryConfig.L1_SIZE + MemoryConfig.L2_SIZE + MemoryConfig.L3_SIZE), MemoryConfig.MEMORY_SIZE);
         boolean readBackOk = true;
         boolean memoryStale = false;
         boolean memoryOk = true;
@@ -117,8 +149,12 @@ public class CacheTest {
 
         // Test 2: top-down flush reaches memory
         l1.flush();
-        l2.flush();
-        l3.flush();
+        if (l2 != null) {
+            l2.flush();
+        }
+        if (l3 != null) {
+            l3.flush();
+        }
         for (int addr = 0; addr < range; addr += MemoryConfig.LINE_SIZE) {
             if (!Arrays.equals(mem.loadLine(addr), expectedLine(addr))) {
                 memoryOk = false;
@@ -136,8 +172,12 @@ public class CacheTest {
 
         // Test 4: after clear, every load refills from memory
         l1.clear();
-        l2.clear();
-        l3.clear();
+        if (l2 != null) {
+            l2.clear();
+        }
+        if (l3 != null) {
+            l3.clear();
+        }
         for (int addr = 0; addr < range; addr++) {
             if (l1.load(addr) != addr * 3 + 1) {
                 afterClearOk = false;
@@ -164,6 +204,8 @@ public class CacheTest {
         testDirectMapped();
         testFullyAssociative();
         testTwoWayRoundRobin();
+        testLru();
+        testRandomFillsEmptyFirst();
         testChain();
     }
 }

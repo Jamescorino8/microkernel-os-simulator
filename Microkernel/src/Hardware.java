@@ -14,11 +14,19 @@ public class Hardware {
     private int tlbMisses;
     private long tlbCycles;
 
+    // L2 and L3 are null when removed
     private Hardware() {
         memory = new MainMemory();
-        l3 = new Cache("L3", MemoryConfig.L3_LINES, MemoryConfig.L3_WAYS, memory);
-        l2 = new Cache("L2", MemoryConfig.L2_LINES, MemoryConfig.L2_WAYS, l3);
-        l1 = new Cache("L1", MemoryConfig.L1_LINES, MemoryConfig.L1_WAYS, l2);
+        MemoryLevel below = memory;
+        l3 = MemoryConfig.L3_SIZE == 0 ? null : new Cache("L3", MemoryConfig.L3_LINES, MemoryConfig.L3_WAYS, below);
+        if (l3 != null) {
+            below = l3;
+        }
+        l2 = MemoryConfig.L2_SIZE == 0 ? null : new Cache("L2", MemoryConfig.L2_LINES, MemoryConfig.L2_WAYS, below);
+        if (l2 != null) {
+            below = l2;
+        }
+        l1 = new Cache("L1", MemoryConfig.L1_LINES, MemoryConfig.L1_WAYS, below);
     }
 
     public static Hardware getInstance() {
@@ -41,8 +49,12 @@ public class Hardware {
     // Kernel, on context switch: empty the caches and TLB and install the new table
     public synchronized void remap(Mapping[] newOne) {
         l1.clear();
-        l2.clear();
-        l3.clear();
+        if (l2 != null) {
+            l2.clear();
+        }
+        if (l3 != null) {
+            l3.clear();
+        }
         Arrays.fill(tlb, null);
         nextTlbVictim = 0;
         mappings = newOne.clone();
@@ -98,16 +110,16 @@ public class Hardware {
 
     // Cycle totals in a fixed order: L1, L2, L3, memory, TLB. Tests and Part 5 reports read these.
     public synchronized long[] cycleCounts() {
-        return new long[]{l1.getCycles(), l2.getCycles(), l3.getCycles(), memory.getCycles(), tlbCycles};
+        return new long[]{cyclesOf(l1), cyclesOf(l2), cyclesOf(l3), memory.getCycles(), tlbCycles};
     }
 
     // One line per component, then the total
     public synchronized String timingReport() {
         long[] c = cycleCounts();
         long total = c[0] + c[1] + c[2] + c[3] + c[4];
-        return "L1 (cost " + l1.getAccessCost() + "): " + c[0] + " cycles\n"
-                + "L2 (cost " + l2.getAccessCost() + "): " + c[1] + " cycles\n"
-                + "L3 (cost " + l3.getAccessCost() + "): " + c[2] + " cycles\n"
+        return cacheTiming("L1", l1, c[0])
+                + cacheTiming("L2", l2, c[1])
+                + cacheTiming("L3", l3, c[2])
                 + "Memory (cost " + MemoryConfig.MEMORY_CYCLES + "): " + c[3] + " cycles\n"
                 + "TLB misses (cost " + MemoryConfig.TLB_MISS_CYCLES + "): " + c[4] + " cycles\n"
                 + "TOTAL: " + total + " cycles";
@@ -115,7 +127,7 @@ public class Hardware {
 
     // {L1, L2, L3, TLB}
     public synchronized long[] transistorCounts() {
-        return new long[]{l1.transistorCount(), l2.transistorCount(), l3.transistorCount(),
+        return new long[]{transistorsOf(l1), transistorsOf(l2), transistorsOf(l3),
                 TransistorCost.tlbCost(tlb.length, MemoryConfig.PAGE_SIZE)};
     }
 
@@ -123,8 +135,8 @@ public class Hardware {
         long[] t = transistorCounts();
         long total = t[0] + t[1] + t[2] + t[3];
         return "L1: " + t[0] + " transistors\n"
-                + "L2: " + t[1] + " transistors\n"
-                + "L3: " + t[2] + " transistors\n"
+                + "L2: " + (l2 == null ? "removed" : t[1] + " transistors") + "\n"
+                + "L3: " + (l3 == null ? "removed" : t[2] + " transistors") + "\n"
                 + "TLB: " + t[3] + " transistors\n"
                 + "TOTAL: " + total + " transistors";
     }
@@ -132,9 +144,28 @@ public class Hardware {
     // Zero every counter so a test measures only itself
     public synchronized void resetTiming() {
         l1.resetCycles();
-        l2.resetCycles();
-        l3.resetCycles();
+        if (l2 != null) {
+            l2.resetCycles();
+        }
+        if (l3 != null) {
+            l3.resetCycles();
+        }
         memory.resetCycles();
         tlbCycles = 0;
+    }
+
+    private static long cyclesOf(Cache c) {
+        return c == null ? 0 : c.getCycles();
+    }
+
+    private static long transistorsOf(Cache c) {
+        return c == null ? 0 : c.transistorCount();
+    }
+
+    private static String cacheTiming(String name, Cache c, long cycles) {
+        if (c == null) {
+            return name + ": removed\n";
+        }
+        return name + " (cost " + c.getAccessCost() + "): " + cycles + " cycles\n";
     }
 }
