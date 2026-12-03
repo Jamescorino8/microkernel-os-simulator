@@ -4,8 +4,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public abstract class UserProcess extends Process {
-    private static final long QUANTUM_MS = 100;
-
     // one shared timer for every user process; daemon so it never keeps the program alive
     private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r);
@@ -76,7 +74,7 @@ public abstract class UserProcess extends Process {
             if (quantumId == myId) {
                 timeUp = true;
             }
-        }, QUANTUM_MS, TimeUnit.MILLISECONDS);
+        }, MemoryConfig.QUANTUM_MS, TimeUnit.MILLISECONDS);
     }
 
     public void setForKernel(Message msg) {

@@ -9,10 +9,23 @@ public class TransistorCost {
         return Integer.numberOfTrailingZeros(powerOfTwo);
     }
 
-    public static long cacheCost(int numLines, int ways, int lineSize) {
+    public static int ceilLog2(int n) {
+        if (n <= 0) {
+            throw new IllegalArgumentException(n + " is not positive");
+        }
+        return 32 - Integer.numberOfLeadingZeros(n - 1);
+    }
+
+    public static long cacheCost(int numLines, int ways, int lineSize, ReplacementPolicy policy) {
         int tagBits = MemoryConfig.ADDRESS_BITS - log2(lineSize);
+        int numSets = numLines / ways;
         long bitsPerLine = (long) lineSize * MemoryConfig.INT_BITS + tagBits + 1 + 1;
-        long storedTransistors = numLines * bitsPerLine * MemoryConfig.TRANSISTORS_PER_STORED_BIT;
+        long replacementBits = switch (policy) {
+            case ROUND_ROBIN -> (long) numSets * ceilLog2(ways);
+            case LRU -> (long) numLines * ceilLog2(ways);
+            case RANDOM -> 0;
+        };
+        long storedTransistors = (numLines * bitsPerLine + replacementBits) * MemoryConfig.TRANSISTORS_PER_STORED_BIT;
         long compareTransistors = (long) ways * tagBits * MemoryConfig.TRANSISTORS_PER_COMPARED_BIT;
         return storedTransistors + compareTransistors;
     }
@@ -20,7 +33,8 @@ public class TransistorCost {
     public static long tlbCost(int entries, int pageSize) {
         int pageNumberBits = MemoryConfig.ADDRESS_BITS - log2(pageSize);
         long bitsPerEntry = pageNumberBits * 2L + 1;
-        long storedTransistors = entries * bitsPerEntry * MemoryConfig.TRANSISTORS_PER_STORED_BIT;
+        long pointerBits = ceilLog2(entries);
+        long storedTransistors = (entries * bitsPerEntry + pointerBits) * MemoryConfig.TRANSISTORS_PER_STORED_BIT;
         long compareTransistors = (long) entries * pageNumberBits * MemoryConfig.TRANSISTORS_PER_COMPARED_BIT;
         return storedTransistors + compareTransistors;
     }

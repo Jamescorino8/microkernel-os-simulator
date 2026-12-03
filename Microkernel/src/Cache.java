@@ -1,4 +1,5 @@
 import java.util.Arrays;
+import java.util.Random;
 
 // One write-back cache level; ways == numLines is fully associative, ways == 1 is direct mapped.
 public class Cache implements MemoryLevel {
@@ -10,18 +11,26 @@ public class Cache implements MemoryLevel {
     private final int[] nextVictim;
     private final MemoryLevel next;
     private final int accessCost;
+    private final ReplacementPolicy policy;
+    private final Random random = new Random(MemoryConfig.RANDOM_SEED);
+    private long accessClock;
 
     private long cycles;
 
     // numLines must divide evenly into sets of `ways` lines
     public Cache(String name, int numLines, int ways, MemoryLevel next) {
-        if (ways <= 0 || numLines % ways != 0) {
+        this(name, numLines, ways, next, MemoryConfig.POLICY);
+    }
+
+    public Cache(String name, int numLines, int ways, MemoryLevel next, ReplacementPolicy policy) {
+        if (numLines <= 0 || ways <= 0 || numLines % ways != 0) {
             throw new IllegalArgumentException(name + ": " + numLines + " lines can't be split into " + ways + "-way sets");
         }
         this.name = name;
         this.numLines = numLines;
         this.ways = ways;
         this.next = next;
+        this.policy = policy;
         numSets = numLines / ways;
         lines = new CacheLine[numLines]; // set s uses indexes s*ways .. s*ways + ways - 1
         nextVictim = new int[numSets];   // one round-robin counter per set
@@ -108,13 +117,36 @@ public class Cache implements MemoryLevel {
         return null;
     }
 
-    // Miss: evict the round-robin victim (writing it down if dirty), then load the new line
-    private CacheLine fill(int baseAddress) {
-        int set = setIndex(baseAddress);
-        int victimIndex = set * ways + nextVictim[set];
-        CacheLine victim = lines[victimIndex];
+    private int chooseVictim(int set) {
+        int start = set * ways;
+        if (policy == ReplacementPolicy.ROUND_ROBIN) {
+            int victim = start + nextVictim[set];
+            nextVictim[set] = (nextVictim[set] + 1) % ways;
+            return victim;
+        }
+        for (int i = start; i < start + ways; i++) {
+            if (!lines[i].valid) {
+                return i;
+            }
+        }
+        if (policy == ReplacementPolicy.RANDOM) {
+            return start + random.nextInt(ways);
+        }
+        int victim = start;
+        long oldest = lines[start].lastUsed;
+        for (int i = start + 1; i < start + ways; i++) {
+            if (lines[i].lastUsed < oldest) {
+                oldest = lines[i].lastUsed;
+                victim = i;
+            }
+        }
+        return victim;
+    }
 
-        nextVictim[set] = (nextVictim[set] + 1) % ways;
+    // Miss: evict the policy's victim (writing it down if dirty), then load the new line
+    private CacheLine fill(int baseAddress) {
+        CacheLine victim = lines[chooseVictim(setIndex(baseAddress))];
+
         if (victim.valid && victim.dirty) {
             next.storeLine(victim.baseAddress, victim.data); // before baseAddress is overwritten
         }
@@ -130,10 +162,10 @@ public class Cache implements MemoryLevel {
     private CacheLine getLine(int baseAddress) {
         CacheLine line = find(baseAddress);
         if (line == null) {
-            return fill(baseAddress);
-        } else {
-            return line;
+            line = fill(baseAddress);
         }
+        line.lastUsed = ++accessClock;
+        return line;
     }
 
     public long getCycles() {
@@ -149,6 +181,6 @@ public class Cache implements MemoryLevel {
     }
 
     public long transistorCount() {
-        return TransistorCost.cacheCost(numLines, ways, MemoryConfig.LINE_SIZE);
+        return TransistorCost.cacheCost(numLines, ways, MemoryConfig.LINE_SIZE, policy);
     }
 }
