@@ -72,6 +72,15 @@ public class MemoryConfig {
                 + " quantum=" + QUANTUM_MS + "ms";
     }
 
+    public static String csvHeader() {
+        return "line,l1_size,l1_ways,l2_size,l2_ways,l3_size,l3_ways,tlb,policy,quantum_ms";
+    }
+
+    public static String csvValues() {
+        return LINE_SIZE + "," + L1_SIZE + "," + L1_WAYS + "," + L2_SIZE + "," + (L2_SIZE == 0 ? 0 : L2_WAYS)
+                + "," + L3_SIZE + "," + (L3_SIZE == 0 ? 0 : L3_WAYS) + "," + TLB_SIZE + "," + POLICY + "," + QUANTUM_MS;
+    }
+
     private static String cacheText(int size, int ways) {
         return size == 0 ? "removed" : size + "/" + ways + "w";
     }

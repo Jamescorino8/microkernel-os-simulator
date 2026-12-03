@@ -27,6 +27,7 @@ public class Main {
         }
         new Kernel(processes);
         System.out.println(Benchmark.awaitReport());
+        System.out.println("RESULT," + Benchmark.result());
         System.exit(0);
     }
 }

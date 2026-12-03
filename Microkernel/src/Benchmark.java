@@ -13,6 +13,7 @@ public class Benchmark extends UserProcess {
 
     private static CountDownLatch done;
     private static String report;
+    private static String result;
 
     public Benchmark(String name, Pattern pattern, int footprint, long steps) {
         super(name);
@@ -42,11 +43,41 @@ public class Benchmark extends UserProcess {
         return report;
     }
 
+    public static String csvHeader() {
+        return MemoryConfig.csvHeader() + ",l1_cycles,l2_cycles,l3_cycles,mem_cycles,tlb_cycles,total_cycles"
+                + ",l1_tr,l2_tr,l3_tr,tlb_tr,total_tr,remaps";
+    }
+
+    public static String result() {
+        return result;
+    }
+
     // the last one to finish snapshots the counters before its exit triggers another remap
     private static synchronized void finished() {
         if (done.getCount() == 1) {
             Hardware hw = Hardware.getInstance();
-            report = hw.timingReport() + "\n" + hw.transistorReport() + "\nRemaps: " + hw.getRemaps();
+            long[] cycles = hw.cycleCounts();
+            long[] transistors = hw.transistorCounts();
+            long remaps = hw.getRemaps();
+            long totalCycles = 0;
+            for (long c : cycles) {
+                totalCycles += c;
+            }
+            long totalTransistors = 0;
+            for (long t : transistors) {
+                totalTransistors += t;
+            }
+            report = hw.timingReport() + "\n" + hw.transistorReport() + "\nRemaps: " + remaps;
+            StringBuilder row = new StringBuilder(MemoryConfig.csvValues());
+            for (long c : cycles) {
+                row.append(',').append(c);
+            }
+            row.append(',').append(totalCycles);
+            for (long t : transistors) {
+                row.append(',').append(t);
+            }
+            row.append(',').append(totalTransistors).append(',').append(remaps);
+            result = row.toString();
         }
         done.countDown();
     }
