@@ -147,4 +147,8 @@ public class Cache implements MemoryLevel {
     public int getAccessCost() {
         return accessCost; // FIX: was return 0 (a stub), so the timing report showed every cache costing 0
     }
+
+    public long transistorCount() {
+        return TransistorCost.cacheCost(numLines, ways, MemoryConfig.LINE_SIZE);
+    }
 }
