@@ -13,6 +13,7 @@ public class Hardware {
     private int nextTlbVictim;
     private int tlbMisses;
     private long tlbCycles;
+    private long remaps;
 
     // L2 and L3 are null when removed
     private Hardware() {
@@ -48,6 +49,7 @@ public class Hardware {
 
     // Kernel, on context switch: empty the caches and TLB and install the new table
     public synchronized void remap(Mapping[] newOne) {
+        remaps++;
         l1.clear();
         if (l2 != null) {
             l2.clear();
@@ -152,6 +154,11 @@ public class Hardware {
         }
         memory.resetCycles();
         tlbCycles = 0;
+        remaps = 0;
+    }
+
+    public synchronized long getRemaps() {
+        return remaps;
     }
 
     private static long cyclesOf(Cache c) {
