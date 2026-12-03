@@ -4,7 +4,7 @@ public class MainMemory implements MemoryLevel {
 
     private long cycles;
 
-    // Returns a COPY of the line FROM memory starting at baseAddress.
+    // Returns a copy of the line at baseAddress
     public int[] loadLine(int baseAddress) {
         cycles += MemoryConfig.MEMORY_CYCLES;
         checkBase(baseAddress);
@@ -13,7 +13,7 @@ public class MainMemory implements MemoryLevel {
         return line;
     }
 
-    // Copies value FROM value INTO memory starting at baseAddress.
+    // Copies value into memory at baseAddress
     public void storeLine(int baseAddress, int[] value) {
         cycles += MemoryConfig.MEMORY_CYCLES;
         checkBase(baseAddress);

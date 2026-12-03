@@ -8,8 +8,7 @@ public class PCB {
         outboxFull, inboxEmpty, quantumExpired, runnable
     }
 
-    // One allocate() call: its start in this process's virtual space, and the physical pages behind it.
-    // Kept whole so one free(vAddress) releases all of it, like malloc/free.
+    // One allocate() call (virtual start + physical pages), freed as a whole like malloc/free
     public record Allocation(int vAddress, int[] pages) {
     }
 
