@@ -9,6 +9,9 @@ public class Cache implements MemoryLevel {
     private final CacheLine[] lines;
     private final int[] nextVictim;
     private final MemoryLevel next;
+    private final int accessCost;
+
+    private long cycles;
 
     // numLines must divide evenly into sets of `ways` lines
     public Cache(String name, int numLines, int ways, MemoryLevel next) {
@@ -26,10 +29,12 @@ public class Cache implements MemoryLevel {
         for (int i = 0; i < numLines; i++) {
             lines[i] = new CacheLine();
         }
+        accessCost = Math.max(1, (int) Math.ceil(numLines * MemoryConfig.LINE_SIZE / (double) MemoryConfig.INTS_PER_CACHE_CYCLE));
     }
 
     // Hardware calls this on L1: one int at a physical address
     public int load(int address) {
+        cycles += accessCost;
         int offset = address % MemoryConfig.LINE_SIZE; // position inside the line
         int base = address - offset; // rounded down to the line boundary
         CacheLine line = getLine(base); // hit, or fill on miss
@@ -38,6 +43,7 @@ public class Cache implements MemoryLevel {
 
     // Same lookup as load, then marks the line dirty
     public void store(int address, int value) {
+        cycles += accessCost;
         int offset = address % MemoryConfig.LINE_SIZE;
         int base = address - offset;
         CacheLine line = getLine(base);
@@ -48,6 +54,7 @@ public class Cache implements MemoryLevel {
     // The cache above calls this on a miss; returns a copy
     @Override
     public int[] loadLine(int baseAddress) {
+        cycles += accessCost;
         CacheLine line = getLine(baseAddress);
         int[] copy = new int[MemoryConfig.LINE_SIZE];
         System.arraycopy(line.data, 0, copy, 0, MemoryConfig.LINE_SIZE);
@@ -57,6 +64,7 @@ public class Cache implements MemoryLevel {
     // The cache above evicts a dirty line into us
     @Override
     public void storeLine(int baseAddress, int[] value) {
+        cycles += accessCost;
         CacheLine line = getLine(baseAddress);
         System.arraycopy(value, 0, line.data, 0, MemoryConfig.LINE_SIZE);
         line.dirty = true;
@@ -126,5 +134,17 @@ public class Cache implements MemoryLevel {
         } else {
             return line;
         }
+    }
+
+    public long getCycles() {
+        return cycles;
+    }
+
+    public void resetCycles() {
+        cycles = 0;
+    }
+
+    public int getAccessCost() {
+        return accessCost; // FIX: was return 0 (a stub), so the timing report showed every cache costing 0
     }
 }

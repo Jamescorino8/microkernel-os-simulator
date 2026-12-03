@@ -13,4 +13,9 @@ public class MemoryConfig {
     public static final int L3_LINES = 64;
     public static final int L3_WAYS = 1; // 64 sets
     public static final int TLB_SIZE = 2;
+
+    // Timing
+    public static final int MEMORY_CYCLES = 200; // every loadLine/storeLine on MainMemory
+    public static final int TLB_MISS_CYCLES = 200; // one memory access to refill from the mapping table
+    public static final int INTS_PER_CACHE_CYCLE = 100; // cache access cost = ceil(cache ints / 100)
 }

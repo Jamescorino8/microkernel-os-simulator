@@ -12,6 +12,7 @@ public class Hardware {
 
     private int nextTlbVictim;
     private int tlbMisses;
+    private long tlbCycles;
 
     private Hardware() {
         memory = new MainMemory();
@@ -62,6 +63,7 @@ public class Hardware {
         Mapping entry = tlbLookup(virtualPage);
         if (entry == null) {
             entry = findMapping(virtualPage);
+            tlbCycles += MemoryConfig.TLB_MISS_CYCLES;
             if (entry == null) {
                 throw new MemoryAccessViolation(vAddress);
             }
@@ -92,5 +94,31 @@ public class Hardware {
     private void tlbInsert(Mapping m) {
         tlb[nextTlbVictim] = m;
         nextTlbVictim = (nextTlbVictim + 1) % tlb.length;
+    }
+
+    // Cycle totals in a fixed order: L1, L2, L3, memory, TLB. Tests and Part 5 reports read these.
+    public synchronized long[] cycleCounts() {
+        return new long[]{l1.getCycles(), l2.getCycles(), l3.getCycles(), memory.getCycles(), tlbCycles};
+    }
+
+    // One line per component, then the total
+    public synchronized String timingReport() {
+        long[] c = cycleCounts();
+        long total = c[0] + c[1] + c[2] + c[3] + c[4];
+        return "L1 (cost " + l1.getAccessCost() + "): " + c[0] + " cycles\n"
+                + "L2 (cost " + l2.getAccessCost() + "): " + c[1] + " cycles\n"
+                + "L3 (cost " + l3.getAccessCost() + "): " + c[2] + " cycles\n"
+                + "Memory (cost " + MemoryConfig.MEMORY_CYCLES + "): " + c[3] + " cycles\n"
+                + "TLB misses (cost " + MemoryConfig.TLB_MISS_CYCLES + "): " + c[4] + " cycles\n"
+                + "TOTAL: " + total + " cycles";
+    }
+
+    // Zero every counter so a test measures only itself
+    public synchronized void resetTiming() {
+        l1.resetCycles();
+        l2.resetCycles();
+        l3.resetCycles();
+        memory.resetCycles();
+        tlbCycles = 0;
     }
 }

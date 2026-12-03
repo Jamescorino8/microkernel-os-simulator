@@ -2,8 +2,11 @@
 public class MainMemory implements MemoryLevel {
     private final int[] memory = new int[MemoryConfig.MEMORY_SIZE];
 
+    private long cycles;
+
     // Returns a copy of the line at baseAddress
     public int[] loadLine(int baseAddress) {
+        cycles += MemoryConfig.MEMORY_CYCLES;
         checkBase(baseAddress);
         int[] line = new int[MemoryConfig.LINE_SIZE];
         System.arraycopy(memory, baseAddress, line, 0, MemoryConfig.LINE_SIZE);
@@ -12,6 +15,7 @@ public class MainMemory implements MemoryLevel {
 
     // Copies value into memory at baseAddress
     public void storeLine(int baseAddress, int[] value) {
+        cycles += MemoryConfig.MEMORY_CYCLES;
         checkBase(baseAddress);
         System.arraycopy(value, 0, memory, baseAddress, MemoryConfig.LINE_SIZE);
     }
@@ -23,5 +27,13 @@ public class MainMemory implements MemoryLevel {
         if (!(aligned && inRange)) {
             throw new IllegalArgumentException("bad base address: " + baseAddress);
         }
+    }
+
+    public long getCycles() {
+        return cycles;
+    }
+
+    public void resetCycles() {
+        cycles = 0;
     }
 }
