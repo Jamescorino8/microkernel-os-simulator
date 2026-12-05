@@ -34,7 +34,8 @@ public class ExperimentRunner {
             new Experiment("bigcache-q500", "l3.size=4096", "quantum.ms=500"),
             new Experiment("candidate-a", "line.size=16", "tlb.size=32", "l2.size=0"),
             new Experiment("candidate-b", "line.size=16", "tlb.size=32", "l3.size=2048"),
-            new Experiment("candidate-c", "line.size=16", "tlb.size=32", "l2.size=0", "l3.size=0")
+            new Experiment("candidate-c", "line.size=16", "tlb.size=32", "l2.size=0", "l3.size=0"),
+            new Experiment("final", "line.size=16", "tlb.size=32", "l2.size=0")
     );
 
     private static final long TIMEOUT_SECONDS = 180;
