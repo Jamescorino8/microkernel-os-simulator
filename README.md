@@ -1,6 +1,6 @@
 # Microkernel OS Simulator
 
-A simulated operating system written in Java around a small microkernel. Processes are real Java threads that only talk to each other through message passing. The kernel schedules them one at a time with a preemptive quantum, and every memory access goes through a simulated MMU with a TLB and a three-level write-back cache, all of which can be reconfigured and measured.
+A simulated operating system written in Java around a small microkernel. Processes are real Java threads that only talk to each other through message passing. The kernel schedules them one at a time, cooperatively, with a timed quantum, and every memory access goes through a simulated MMU with a TLB and a three-level write-back cache, all of which can be reconfigured and measured.
 
 Built in five parts for an Operating Systems course (ICSI412). Each part builds on the one before.
 
@@ -9,7 +9,7 @@ Built in five parts for an Operating Systems course (ICSI412). Each part builds 
 **Kernel and processes**
 - Microkernel with PCBs and round-robin scheduling. Only one user process runs at a time.
 - Message passing through per-process inbox/outbox queues, routed by a `MessageExchange` thread.
-- Preemptive time slicing: a shared timer ends the quantum, and processes yield at `cooperate()`.
+- Cooperative time slicing: a shared timer marks the quantum as expired, and the running process yields at its next `cooperate()` call.
 - Process states for waiting on an empty inbox, a full outbox, or an expired quantum. An `Idle` process keeps the CPU busy.
 
 **Devices and file system**
