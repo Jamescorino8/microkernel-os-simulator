@@ -92,6 +92,8 @@ Results are written to `results/results-<timestamp>.csv`, with one log per run i
 
 ### Results
 
+![Total cycles against transistor count for 17 cache and TLB designs. The final design uses 42% fewer cycles and 29% fewer transistors than the default.](results/microkernel-design-tradeoff.png)
+
 [results/Report.md](results/Report.md) has the results of 21 hardware configurations: transistors per component, cycles per component and context switches with all six benchmarks running together, and total cycles for each benchmark run alone. The chosen final configuration (`-Dline.size=16 -Dtlb.size=32 -Dl2.size=0`) uses 28.6% fewer transistors and 42.1% fewer cycles than the default.
 
 The raw data is in `results/`: `all-configurations.csv` (18 configurations × 7 runs), `candidates.csv` (combinations A–C), and `final.csv` (the final configuration). Each row has every per-component number; the columns are the ones `ExperimentRunner` writes.
